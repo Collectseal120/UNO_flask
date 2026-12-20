@@ -44,22 +44,24 @@
 
         <!-- Centre of the table: direction arrows + discard pile -->
         <div id="table-center">
-            <svg id="direction-arrows" viewBox="0 0 200 200" aria-hidden="true">
+            <div id="direction-arrows">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
                 <defs>
                     <linearGradient id="arrow-grad" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0" stop-color="#ffd24a"/>
                         <stop offset="1" stop-color="#ff7a00"/>
                     </linearGradient>
                 </defs>
-                <g fill="none" stroke="url(#arrow-grad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M 22 82 A 80 80 0 0 1 150 38"/>
-                    <path d="M 178 118 A 80 80 0 0 1 50 162"/>
+                <g fill="none" stroke="url(#arrow-grad)" stroke-width="8" stroke-linecap="round">
+                    <path d="M 26.6 80.3 A 76 76 0 0 1 159.9 53.2"/>
+                    <path d="M 173.4 119.7 A 76 76 0 0 1 40.1 146.8"/>
                 </g>
-                <g fill="url(#arrow-grad)">
-                    <polygon points="162,24 128,30 150,58"/>
-                    <polygon points="38,176 72,170 50,142"/>
+                <g fill="url(#arrow-grad)" stroke="url(#arrow-grad)" stroke-width="3" stroke-linejoin="round">
+                    <polygon points="172.9,73.3 174.0,46.7 148.6,62.6"/>
+                    <polygon points="27.1,126.7 26.0,153.3 51.4,137.4"/>
                 </g>
             </svg>
+            </div>
             <div id="game-info">
                 <div id="top-card"></div>
             </div>
