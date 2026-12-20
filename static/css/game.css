@@ -473,7 +473,7 @@ body {
     box-shadow: -4px 0 18px rgba(0, 0, 0, 0.5);
     transition: transform 0.55s cubic-bezier(.65, .05, .36, 1);
     z-index: 10000;
-    overflow-y: auto;
+    overflow: visible;   /* the tab sits outside the panel, so the panel itself must not clip it */
 }
 #sidebar-button {
     position: absolute;
@@ -486,11 +486,19 @@ body {
     transform: translateX(-100%);
     background: #a30b03;
     border-radius: 8px 0 0 8px;
+    box-shadow: -3px 0 10px rgba(0, 0, 0, 0.4);
     cursor: pointer;
 }
 #sidebar-button:hover  { background: #c4160b; }
 #sidebar-button:active { background: #6b0803; }
-#sidebar-content { display: flex; justify-content: center; }
+#sidebar-content {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    height: 100%;
+    overflow-y: auto;
+    border-radius: 8px 0 0 8px;
+}
 .score-panel { width: 90%; margin: 20px auto; }
 
 /* live scoreboard: lowest score on top, colour goes green -> red as points rise */
