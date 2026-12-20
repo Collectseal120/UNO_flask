@@ -94,6 +94,7 @@ class Game:
         self.rounds_played = {}
         for player in self.room.players:
             player.hand.clear()
+            player.points = 0
         self.deal_cards(7)
         self.round_active = True
 
@@ -203,6 +204,7 @@ class Game:
             self.rounds_played[current_round][player.id] = total_points
             player.points += total_points
         self.round_active = False
+        socketio.emit('scores_updated', room=self.room.name)
         self.round_turn_amount += 1
         if self.round_turn_amount > len(self.room.players):
             self.round_turn_amount = 0

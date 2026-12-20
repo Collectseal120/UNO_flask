@@ -809,130 +809,144 @@ socket.on("player_join_room", (room) => {
 })
 
 
-document.getElementById('sidebar-button').addEventListener('click', function() {
-    const sidebar = document.getElementById('sidebar');
+// ---------- Score sidebar ----------
+// Green (no points) -> yellow -> red (at the points limit): the more points, the worse
+function scoreColor(points, max) {
+    const ratio = max > 0 ? Math.min(Math.max(points / max, 0), 1) : 0;
+    return `hsl(${Math.round(120 * (1 - ratio))}, 80%, 40%)`;
+}
 
-    const sidebarContent = document.getElementById('sidebar-content');
-    if(sidebar.style.transform == 'translateX(100%)'){
-        sidebar.style.transform = 'translateX(0%)';
-        while (sidebarContent.firstChild) {
-            sidebarContent.removeChild(sidebarContent.firstChild);
-        }
-        (async () => {
-            const roomData = await getRoomData();
-            if (roomData) {
-                sidebarContent.appendChild(calculateSidebarTable(roomData));
-            } else {
-                console.log('Failed to get room data');
-            }
-        })();
-    }
-    else{
-        sidebar.style.transform = 'translateX(100%)';
-    }
-});
+function isSidebarOpen() {
+    return document.getElementById('sidebar').style.transform === 'translateX(0%)';
+}
 
-function calculateSidebarTable(roomData){
+async function renderSidebar() {
     const sidebarContent = document.getElementById('sidebar-content');
-    const playerTable = document.createElement('table');
-    playerTable.classList.add('player-score-table');
+    const [roomData, me] = await Promise.all([getRoomData(), getPlayerData()]);
+    if (!roomData) {
+        console.log('Failed to get room data');
+        return;
+    }
+    sidebarContent.replaceChildren(buildScorePanel(roomData, me ? me.id : null));
+}
+
+function buildScorePanel(roomData, myId) {
+    const panel = document.createElement('div');
+    panel.className = 'score-panel';
+    panel.appendChild(buildScoreboard(roomData, myId));
+    const rounds = Object.keys(roomData.game.rounds_played || {});
+    if (rounds.length > 0) {
+        panel.appendChild(buildRoundTable(roomData, rounds));
+    }
+    return panel;
+}
+
+// Live ranking of everyone in the room: lowest score on top
+function buildScoreboard(roomData, myId) {
+    const max = roomData.game.points_to_lose || 500;
+    const board = document.createElement('div');
+    board.className = 'scoreboard';
+
+    const title = document.createElement('h3');
+    title.textContent = 'Scores';
+    board.appendChild(title);
+
+    const hint = document.createElement('div');
+    hint.className = 'scoreboard-hint';
+    hint.textContent = `Fewer points is better. Out at ${max}.`;
+    board.appendChild(hint);
+
+    const sorted = [...roomData.players].sort((x, y) => x.points - y.points);
+    let rank = 0;
+    sorted.forEach((player, i) => {
+        if (i === 0 || player.points !== sorted[i - 1].points) rank = i + 1;
+        const color = scoreColor(player.points, max);
+        const pct = Math.min(player.points / max, 1) * 100;
+
+        const row = document.createElement('div');
+        row.className = 'score-row';
+        if (player.id === myId) row.classList.add('score-me');
+
+        const rankEl = document.createElement('span');
+        rankEl.className = 'score-rank';
+        rankEl.textContent = rank;
+
+        const avatar = document.createElement('img');
+        avatar.className = 'score-avatar';
+        avatar.src = player.avatar;
+        avatar.alt = '';
+
+        const name = document.createElement('span');
+        name.className = 'score-name';
+        name.textContent = player.id === myId ? `${player.username} (you)` : player.username;
+
+        const points = document.createElement('span');
+        points.className = 'score-points';
+        points.style.backgroundColor = color;
+        points.textContent = player.points;
+
+        const bar = document.createElement('div');
+        bar.className = 'score-bar';
+        const fill = document.createElement('div');
+        fill.className = 'score-bar-fill';
+        fill.style.width = `${pct}%`;
+        fill.style.backgroundColor = color;
+        bar.appendChild(fill);
+
+        row.append(rankEl, avatar, name, points, bar);
+        board.appendChild(row);
+    });
+    return board;
+}
+
+// Points per round, same colour scale
+function buildRoundTable(roomData, rounds) {
+    const max = (roomData.game.points_to_lose || 500) / 4;
+    const table = document.createElement('table');
+    table.classList.add('player-score-table');
+
     const headerRow = document.createElement('tr');
-
-    const pointsRow = document.createElement('tr');
-   
-    const rounds = Object.keys(roomData.game.rounds_played);
-    const players = Object.keys(roomData.game.rounds_played[rounds[0]] || {});
-
-    // Create header row
     const roundHeader = document.createElement('th');
     roundHeader.textContent = 'Round';
     headerRow.appendChild(roundHeader);
-
-    players.forEach(playerId => {
-        const playerHeader = document.createElement('th');
-        const player = roomData.players.find(p => p.id === playerId);
-        playerHeader.textContent = player ? player.username : `Player ${playerId}`;
-        headerRow.appendChild(playerHeader);
+    roomData.players.forEach(player => {
+        const th = document.createElement('th');
+        th.textContent = player.username;
+        headerRow.appendChild(th);
     });
+    table.appendChild(headerRow);
 
-    // Create rows for each round
-    // Add total score row before player names
-    const totalScoreRow = document.createElement('tr');
-    const totalScoreHeader = document.createElement('td');
-    totalScoreHeader.textContent = 'Total Score';
-    totalScoreRow.appendChild(totalScoreHeader);
-
-    players.forEach(playerId => {
-        const totalScoreCell = document.createElement('td');
-        const totalScore = rounds.reduce((sum, round) => {
-            return sum + (roomData.game.rounds_played[round][playerId] || 0);
-        }, 0);
-        totalScoreCell.textContent = totalScore;
-        
-        const maxScore = roomData.game.points_to_lose; // Adjust this value based on the expected maximum score
-            const percentage = totalScore / maxScore;
-            let red, green;
-
-            if (percentage <= 0.5) {
-                // Transition from green to yellow
-                red = Math.floor(percentage * 2 * 255);
-                green = 255;
-            } else {
-                // Transition from yellow to red
-                red = 255;
-                green = Math.floor((1 - percentage) * 2 * 255);
-            }
-
-        totalScoreCell.style.backgroundColor = `rgb(${red}, ${green}, 0)`;
-        totalScoreRow.appendChild(totalScoreCell);
-    });
-    
-    playerTable.appendChild(headerRow)
-    playerTable.appendChild(totalScoreRow);
-    
-
-    // Add rows for each round
     rounds.forEach(round => {
-        const roundRow = document.createElement('tr');
+        const row = document.createElement('tr');
         const roundCell = document.createElement('td');
         roundCell.textContent = `Round ${round}`;
-        roundRow.appendChild(roundCell);
-
-        players.forEach(playerId => {
-            const scoreCell = document.createElement('td');
-            const score = roomData.game.rounds_played[round][playerId] || 0;
-            scoreCell.textContent = score;
-
-            // Calculate color based on score
-            const maxScore = roomData.game.points_to_lose / 4; // Adjust this value based on the expected maximum score
-            const percentage = score / maxScore;
-            let red, green;
-
-            if (percentage <= 0.5) {
-                // Transition from green to yellow
-                red = Math.floor(percentage * 2 * 255);
-                green = 255;
-            } else {
-                // Transition from yellow to red
-                red = 255;
-                green = Math.floor((1 - percentage) * 2 * 255);
-            }
-
-            scoreCell.style.backgroundColor = `rgb(${red}, ${green}, 0)`;
-
-            roundRow.appendChild(scoreCell);
+        row.appendChild(roundCell);
+        roomData.players.forEach(player => {
+            const score = roomData.game.rounds_played[round][player.id] || 0;
+            const cell = document.createElement('td');
+            cell.textContent = score;
+            cell.style.backgroundColor = scoreColor(score, max);
+            cell.style.color = '#fff';
+            row.appendChild(cell);
         });
-
-        playerTable.appendChild(roundRow);
+        table.appendChild(row);
     });
-
-    
-
-    return playerTable;
-    
+    return table;
 }
 
+document.getElementById('sidebar-button').addEventListener('click', function() {
+    const sidebar = document.getElementById('sidebar');
+    if (isSidebarOpen()) {
+        sidebar.style.transform = 'translateX(100%)';
+    } else {
+        sidebar.style.transform = 'translateX(0%)';
+        renderSidebar();
+    }
+});
 
+// keep the sidebar current while it is open
+socket.on('scores_updated', () => { if (isSidebarOpen()) renderSidebar(); });
+socket.on('player_join_room', () => { if (isSidebarOpen()) renderSidebar(); });
 
 socket.on('game_over', (data) => {
     const winnerNotification = document.getElementById('winner-notification');
