@@ -342,7 +342,7 @@ body {
     transition: translate 0.15s ease;
 }
 #hand-cards .card + .card { margin-left: var(--overlap, 0.5vmin); }
-#hand-cards .card:hover         { translate: 0 -1vmin; }
+#hand-cards .card:hover         { translate: 0 -1vmin; z-index: 15; }
 #hand-cards .card.selected-card { translate: 0 -3vmin; z-index: 20; }
 
 .card-checkbox { display: none; }
@@ -590,4 +590,44 @@ body {
     .avatar { width: 5vmin; height: 5vmin; }
     .card-amount { font-size: clamp(14px, 4.5vmin, 30px); }
     .action-button { padding: 1.8vmin 4vmin; font-size: clamp(13px, 3.2vmin, 20px); }
+}
+
+/* ==========================================================
+   UNO! flash (a player is down to one card)
+   ========================================================== */
+.uno-banner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1000;
+    text-align: center;
+    pointer-events: none;
+    animation: unoPop 1.8s ease-out forwards;
+}
+.uno-text {
+    font-family: var(--ui-font);
+    font-size: clamp(56px, 18vmin, 180px);
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    color: #ffd24a;
+    -webkit-text-stroke: 0.6vmin #c40c00;
+    paint-order: stroke fill;
+    text-shadow: 0 0.8vmin 2vmin rgba(0, 0, 0, 0.6);
+}
+.uno-player {
+    margin-top: 1vmin;
+    font-family: var(--ui-font);
+    font-size: clamp(16px, 4vmin, 36px);
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+@keyframes unoPop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-8deg); }
+    15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(-4deg); }
+    25%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+    80%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1) rotate(-4deg); }
 }

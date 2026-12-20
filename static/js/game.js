@@ -98,17 +98,43 @@ function rejoinRoom() {
         }
         return response.json();
     }).then(data => {
-        const drawCardButton = document.getElementById('draw-card-button');
-        const playCardButton = document.getElementById('play-card-button');
-        if (data.hasOwnProperty('my_turn') && data.my_turn) {
-            drawCardButton.disabled = false;
-            playCardButton.disabled = false;
-        } else {
-            drawCardButton.disabled = true;
-            playCardButton.disabled = true;
-        }
+        applyTurnState(data);
 
     }).catch(error => {
+        console.error('Error:', error);
+    });
+}
+
+// The draw button turns into a "Pass Turn" button once no more cards can be drawn
+function setDrawMode(mustPass) {
+    const btn = document.getElementById('draw-card-button');
+    if (!btn) return;
+    btn.dataset.mode = mustPass ? 'pass' : 'draw';
+    btn.textContent = mustPass ? 'Pass Turn' : 'Draw Card';
+}
+
+function applyTurnState(data) {
+    const myTurn = !!(data && data.my_turn);
+    document.getElementById('draw-card-button').disabled = !myTurn;
+    document.getElementById('play-card-button').disabled = !myTurn;
+    setDrawMode(myTurn && !!data.must_pass);
+}
+
+function passTurn() {
+    fetch('/pass_turn', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Failed to pass turn: ' + response.statusText);
+        }
+        return response.json();
+    })
+    .then(() => setDrawMode(false))
+    .catch(error => {
         console.error('Error:', error);
     });
 }
@@ -117,6 +143,10 @@ function rejoinRoom() {
 const drawCardButton = document.getElementById('draw-card-button');
 if (drawCardButton) {
     drawCardButton.addEventListener('click', () => {
+        if (drawCardButton.dataset.mode === 'pass') {
+            passTurn();
+            return;
+        }
         fetch('/draw_card', {
             method: 'POST',
             headers: {
@@ -137,6 +167,7 @@ if (drawCardButton) {
             } else {
                 alert(data.error || 'An error occurred');
             }
+            setDrawMode(!!data.must_pass);
         })
         .catch(error => {
             console.error('Error:', error);
@@ -281,24 +312,27 @@ function updateHandCards(cards){
     fitHand();
 }
 
-// Overlap the cards just enough that the whole hand fits on screen
+// Cards always overlap a little, and overlap more the more cards are in the hand.
+// If that still isn't enough to fit on screen, the overlap grows further.
 function fitHand() {
     const container = document.getElementById('hand-cards');
     const cardEls = container.querySelectorAll('.card');
-    if (cardEls.length === 0) return;
+    const n = cardEls.length;
+    if (n === 0) return;
     container.style.removeProperty('--overlap');
+    if (n === 1) return;
 
     const cardW = cardEls[0].getBoundingClientRect().width;
-    const gap = parseFloat(getComputedStyle(container).getPropertyValue('--gap')) || 4;
     const available = window.innerWidth * 0.94 - 24;   // tray max-width minus padding
-    const needed = cardEls.length * cardW + (cardEls.length - 1) * gap;
 
-    if (needed > available && cardEls.length > 1) {
-        const overlap = (needed - available) / (cardEls.length - 1) + gap;
-        container.style.setProperty('--overlap', `-${overlap}px`);
-    } else {
-        container.style.setProperty('--overlap', `${gap}px`);
-    }
+    // share of a card covered by its neighbour: 10% with 2 cards, +4% per extra card, max 80%
+    const covered = Math.min(0.8, 0.1 + 0.04 * (n - 2));
+    let step = cardW * (1 - covered);                  // visible width of every card but the last
+
+    const maxStep = (available - cardW) / (n - 1);
+    if (step > maxStep) step = Math.max(maxStep, cardW * 0.12);
+
+    container.style.setProperty('--overlap', `${-(cardW - step)}px`);
 }
 window.addEventListener('resize', fitHand);
 
@@ -534,29 +568,30 @@ socket.on('card_played', (data) => {
     createPlayedCard(data.card);
     setTableTheme(data.card);
     roundCards.push(data.card);
-    if(data.card.isWild){
-        const wildColorNotification = document.createElement('div');
-        wildColorNotification.textContent = `Wild Color: ${data.card.selectedColor.toUpperCase()}`;
-        wildColorNotification.style.position = 'absolute';
-        wildColorNotification.style.top = '50%';
-        wildColorNotification.style.left = '50%';
-        wildColorNotification.style.transform = 'translate(-50%, -50%)';
-        wildColorNotification.style.fontSize = '3rem';
-        wildColorNotification.style.fontWeight = 'bold';
-        wildColorNotification.style.color = colors[data.card.selectedColor];
-        wildColorNotification.style.opacity = '1';
-        wildColorNotification.style.transition = 'opacity 2s, transform 2s';
-        document.body.appendChild(wildColorNotification);
-
-        setTimeout(() => {
-            wildColorNotification.style.opacity = '0';
-            wildColorNotification.style.transform = 'translate(-50%, -70%)';
-            setTimeout(() => {
-                wildColorNotification.remove();
-            }, 2000);
-        }, 1000);
-    }
 })
+// Short "UNO!" flash when a player is down to one card
+socket.on('uno', (data) => {
+    showUnoBanner(data && data.player);
+});
+
+function showUnoBanner(name) {
+    document.querySelectorAll('.uno-banner').forEach(el => el.remove());
+    const banner = document.createElement('div');
+    banner.className = 'uno-banner';
+    const text = document.createElement('div');
+    text.className = 'uno-text';
+    text.textContent = 'UNO!';
+    banner.appendChild(text);
+    if (name) {
+        const who = document.createElement('div');
+        who.className = 'uno-player';
+        who.textContent = name;
+        banner.appendChild(who);
+    }
+    document.body.appendChild(banner);
+    setTimeout(() => banner.remove(), 1800);
+}
+
 let lastRoundPlayedCards = [];
 socket.on('next_turn', (data) => {
     lastRoundPlayedCards = roundCards;
@@ -588,15 +623,7 @@ socket.on('next_turn', (data) => {
         }
         return response.json();
     }).then(data => {
-        const drawCardButton = document.getElementById('draw-card-button');
-        const playCardButton = document.getElementById('play-card-button');
-        if (data.hasOwnProperty('my_turn') && data.my_turn) {
-            drawCardButton.disabled = false;
-            playCardButton.disabled = false;
-        } else {
-            drawCardButton.disabled = true;
-            playCardButton.disabled = true;
-        }
+        applyTurnState(data);
     }).catch(error => {
         console.error('Error:', error);
     });

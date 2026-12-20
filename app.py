@@ -5,6 +5,8 @@ import string
 import eventlet
 import os
 from werkzeug.middleware.proxy_fix import ProxyFix
+MAX_DRAWS_PER_TURN = 3
+
 # --------------------------- #
 #        Game Models          #
 # --------------------------- #
@@ -370,6 +372,9 @@ def handle_play_card(data):
 
     socketio.emit('update_hand', room=room.name)
 
+    if len(player.hand) == 1:
+        socketio.emit('uno', {'player': player.username, 'player_id': player.id}, room=room.name)
+
     if len(player.hand) == 0:
         socketio.emit('round_over', {'winner': player.username}, room=room.name)
         room.game.end_round()
@@ -446,7 +451,7 @@ def draw_card():
     if player.id != room.game.current_player().id:
         return jsonify({'error': 'Not your turn'}), 403
 
-    if room.game.round_draw_amount >= 3:
+    if room.game.round_draw_amount >= MAX_DRAWS_PER_TURN:
         next_player = room.game.next_turn()
         if next_player:
             socketio.emit('next_turn', {'player': next_player.id}, room=room.name)
@@ -459,7 +464,28 @@ def draw_card():
     player.hand.append(card) if card else None
     room.game.round_draw_amount += 1
 
-    return jsonify({'card': card}) if card else jsonify({'error': 'Deck is empty'})
+    if not card:
+        # nothing left to draw, so the only option is to pass
+        room.game.round_draw_amount = MAX_DRAWS_PER_TURN
+        return jsonify({'error': 'Deck is empty', 'must_pass': True})
+    return jsonify({'card': card, 'must_pass': room.game.round_draw_amount >= MAX_DRAWS_PER_TURN})
+
+@app.route('/pass_turn', methods=['POST'])
+def pass_turn():
+    player = get_current_player()
+    if not player or not player.room or player.room not in rooms:
+        return jsonify({'error': 'Invalid player or room'}), 403
+
+    room = rooms[player.room]
+    if not room.game.round_active or player.id != room.game.current_player().id:
+        return jsonify({'error': 'Not your turn'}), 403
+    if room.game.round_draw_amount < MAX_DRAWS_PER_TURN:
+        return jsonify({'error': 'You can still draw a card'}), 400
+
+    next_player = room.game.next_turn()
+    if next_player:
+        socketio.emit('next_turn', {'player': next_player.id}, room=room.name)
+    return jsonify({'message': 'Turn passed'})
 
 @app.route('/start_game', methods=['POST'])
 def start_game():
@@ -527,7 +553,12 @@ def get_turn():
         return jsonify({'error': 'Invalid player or room'}), 403
 
     room = rooms[player.room]
-    return jsonify({'current_turn_player': room.game.current_player().id, 'my_turn': player.id == room.game.current_player().id})
+    my_turn = player.id == room.game.current_player().id
+    return jsonify({
+        'current_turn_player': room.game.current_player().id,
+        'my_turn': my_turn,
+        'must_pass': my_turn and room.game.round_draw_amount >= MAX_DRAWS_PER_TURN
+    })
 
 
 # --------------------------- #
