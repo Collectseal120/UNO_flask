@@ -1,11 +1,11 @@
-/* rooms.css */
+/* rooms.css – room lobby (same felt/orange look as the game table) */
 
-/* General body styling */
 body {
     margin: 0;
     padding: 0;
-    font-family: Arial, sans-serif;
-    background: linear-gradient(to bottom, #b22222, #ff6347, #b22222); /* Red gradient with lighter red in the center */
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background: radial-gradient(ellipse at 50% 45%, #c4160b 0%, #8a0802 55%, #570001 100%);
+    background-attachment: fixed;
     color: #fff;
     text-align: center;
     min-height: 100vh;
@@ -15,69 +15,21 @@ body {
     align-items: center;
 }
 
-/* UNO logo styling */
 .logo {
-    border: 5px solid gold;
+    border: 5px solid #ffc233;
     border-radius: 50%;
-    box-shadow: 0 0 15px gold;
+    box-shadow: 0 0 25px rgba(255, 150, 0, 0.6);
     position: fixed;
     z-index: -1;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-
-}
-.square{
-    background-color: rgba(0, 0, 0, 0.7); /* Semi-transparent black background */
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 0 10px gold; /* Golden glow effect */
-    width: 300px;
-    margin: 20px;
-}
-.square h2 {
-    margin: 0 0 10px;
-    color: gold; /* Golden text for the heading */
-}
-.room-container{
-    display: flex;
-    flex-direction: column;
-    align-items: normal;
-    justify-content: normal;
-    width: 300px;
-    height: 70%;
+    max-width: 90vmin;
+    height: auto;
+    opacity: 0.35;
 }
 
-
-#container{
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
-    width: 100vw;
-    position: relative;
-}
-
-/* Form styling */
-form {
-    background-color: rgba(0, 0, 0, 0.7); /* Semi-transparent black background */
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 0 10px gold; /* Golden glow effect */
-    width: 300px;
-}
-
-/* Heading styling */
-form h3 {
-    margin: 0 0 10px;
-    color: gold; /* Golden text for the heading */
-}
-form label {
-    margin: 0 0 10px;
-    color: gold;
-}
-
-.bg-filter{
+.bg-filter {
     position: fixed;
     width: 100%;
     height: 100%;
@@ -87,76 +39,89 @@ form label {
     z-index: -1;
 }
 
-
-/* Input field styling */
-form input[type="text"] {
-    width: 90%;
-    padding: 10px;
-    margin-bottom: 15px;
-    border: 2px solid gold;
-    border-radius: 5px;
-    background-color: #fff;
-    color: #b22222;
-    font-size: 16px;
+#container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    width: 100vw;
+    position: relative;
 }
 
-/* Button styling */
-form button {
+.square,
+form {
+    background-color: rgba(30, 0, 0, 0.85);
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15), 0 10px 40px rgba(0, 0, 0, 0.6);
+    width: 300px;
+    max-width: 90vw;
+    margin: 20px;
+    box-sizing: border-box;
+}
+.square h2,
+form h3 {
+    margin: 0 0 10px;
+    color: #ffc233;
+}
+form label {
+    margin: 0 0 10px;
+    color: #ffc233;
+}
+
+.room-container {
+    display: flex;
+    flex-direction: column;
+    align-items: normal;
+    justify-content: normal;
+    max-height: 70vh;
+}
+
+form input[type="text"] {
     width: 100%;
     padding: 10px;
-    background-color: gold;
-    border: none;
-    border-radius: 5px;
-    color: #b22222;
+    margin-bottom: 15px;
+    border: 2px solid #ffc233;
+    border-radius: 6px;
+    background-color: #fff;
+    color: #8a0802;
     font-size: 16px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.1s ease;
+    box-sizing: border-box;
 }
 
-form button:hover {
-    background-color: #ffc400; /* Lighter golden color on hover */
-}
-
-form button:active {
-    background-color: #b88d00; /* Darker golden color on active */
-}
-
-/* Room list styling */
-#room-list {
-    list-style: none;
-    padding: 0;
-    margin: 20px 0;
-    width: 300px;
-    overflow: scroll;
-}
-
-#room-list li {
-    margin-bottom: 10px;
-}
-
+form button,
 #room-list button {
     width: 100%;
     padding: 10px;
-    background-color: gold;
+    background: linear-gradient(#ffd24a, #ff9e1b);
     border: none;
-    border-radius: 5px;
-    color: #b22222;
+    border-radius: 99px;
+    color: #5a1400;
     font-size: 16px;
-    font-weight: bold;
+    font-weight: 800;
     cursor: pointer;
-    transition: background-color 0.1s ease;
+    transition: filter 0.1s ease;
+}
+form button:hover,
+#room-list button:not(:disabled):hover  { filter: brightness(1.1); }
+form button:active,
+#room-list button:not(:disabled):active { filter: brightness(0.85); }
+
+#room-list {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0;
+    width: 100%;
+    overflow-y: auto;
+}
+#room-list li { margin-bottom: 10px; }
+#room-list button {
     display: flex;
     justify-content: space-between;
+    padding: 10px 18px;
 }
-#room-list button:disabled  {
-    background-color: rgba(192, 163, 0, 0.785);
+#room-list button:disabled {
+    opacity: 0.45;
     cursor: not-allowed;
-}
-#room-list button:not(:disabled):hover {
-    background-color: #ffc400; /* Lighter golden color on hover */
-}
-
-#room-list button:not(:disabled):active {
-    background-color: #b88d00; /* Darker golden color on active */
 }

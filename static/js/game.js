@@ -273,17 +273,34 @@ async function getRoomData() {
 function updateHandCards(cards){
     const handCardContainer = document.getElementById('hand-cards');
     clearHandCards();
-    const cardWidth = cards.length*2.75;
-    const totalWidth = cards.length * cardWidth; // Adjust 50 based on the card width and spacing
-    const offset = totalWidth / 2;
 
-    cards.forEach((card, index) => {
-        const cardElement = createCardElement(card);
-        cardElement.style.transform = `translate(calc(${offset}px - ${index * cardWidth}px), 0%)`;
-        cardElement.style.zIndex = cards.length - index;
-        handCardContainer.appendChild(cardElement);
+    cards.forEach((card) => {
+        handCardContainer.appendChild(createCardElement(card));
     });
+    fitHand();
 }
+
+// Overlap the cards just enough that the whole hand fits on screen
+function fitHand() {
+    const container = document.getElementById('hand-cards');
+    const cardEls = container.querySelectorAll('.card');
+    if (cardEls.length === 0) return;
+    container.style.removeProperty('--overlap');
+
+    const cardW = cardEls[0].getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(container).getPropertyValue('--gap')) || 4;
+    const available = window.innerWidth * 0.94 - 24;   // tray max-width minus padding
+    const needed = cardEls.length * cardW + (cardEls.length - 1) * gap;
+
+    if (needed > available && cardEls.length > 1) {
+        const overlap = (needed - available) / (cardEls.length - 1) + gap;
+        container.style.setProperty('--overlap', `-${overlap}px`);
+    } else {
+        container.style.setProperty('--overlap', `${gap}px`);
+    }
+}
+window.addEventListener('resize', fitHand);
+
 const colors = {'red': '#c40c00', 'blue': '#1254ab', 'green': '#328a10', 'yellow':'#e7d004', 'black':'#000000'};
 const valueImages = {
     'skip': {'center': 'https://i.ibb.co/C5gFNZhf/unos-skip-image.png', 'bottom': 'https://i.ibb.co/C5gFNZhf/unos-skip-image.png', 'top': 'https://i.ibb.co/C5gFNZhf/unos-skip-image.png'},
@@ -368,6 +385,10 @@ function createCardElement(card) {
     checkbox.className = 'card-checkbox';
     //checkbox.style.visibility = 'hidden';
     cardElement.appendChild(checkbox);
+    if (card.isSelected) {
+        checkbox.checked = true;
+        cardElement.classList.add('selected-card');
+    }
 
     cardElement.setAttribute('data-value-card', JSON.stringify(card));
     
@@ -379,8 +400,6 @@ function createCardElement(card) {
                 card.selectionOrder = selectedCards.length + 1; // Track the order of selection
                 console.log('Card selected:', card);
                 cardElement.classList.add("selected-card")
-                const currentTransform = cardElement.style.transform || '';
-                cardElement.style.transform = `${currentTransform} translate(0px, -80px)`;
             } else {
                 card.isSelected = false;
                 checkbox.checked = false;
@@ -392,8 +411,6 @@ function createCardElement(card) {
             delete card.selectionOrder; // Remove the selection order when deselected
             console.log('Card deselected:', card);
             cardElement.classList.remove("selected-card")
-            const currentTransform = cardElement.style.transform || '';
-                cardElement.style.transform = `${currentTransform} translate(0px, 80px)`;
 
             // Recalculate the selection order for remaining selected cards
             let order = 1;
@@ -493,7 +510,8 @@ function createPlayedCard(card){
     const offsetX = getRandomOffset(20);
     const offsetY = getRandomOffset(5);
     cardElement.style.position = "absolute";
-    cardElement.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    const tilt = getRandomOffset(8);
+    cardElement.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${tilt}deg)`;
 
 
     playedCardContainer.appendChild(cardElement);
@@ -531,28 +549,19 @@ socket.on('card_played', (data) => {
 let lastRoundPlayedCards = [];
 socket.on('next_turn', (data) => {
     lastRoundPlayedCards = roundCards;
-    roundCards = [];    
+    roundCards = [];
     const playerCardsInfoButton = document.getElementById('played-cards-info-button');
-    playerCardsInfoButton.style.display = 'block';
-    const playerContainer = document.getElementById('player-container')
-    const playerBodys = Array.from(playerContainer.children);
+    playerCardsInfoButton.style.display = 'grid';
 
-    playerBodys.forEach(playerBody =>{
-        console.log(playerBody.dataset.id == data.player);
-        if(playerBody.dataset.id == data.player){
-            playerBody.classList.add('player-turn');
-        }
-        else{
-            playerBody.classList.remove('player-turn');
-        }
-    });
+    highlightTurn(data.player);
+
     (async () => {
         const roomData = await getRoomData();
-        console.log(roomData);
         if (roomData) {
             roomData.players.forEach(player => {
-            updatePlayerData(player.id, player);
-        });
+                updatePlayerData(player.id, player);
+            });
+            applyRoomState(roomData);
         } else {
             console.log('Failed to get room data');
         }
@@ -577,20 +586,28 @@ socket.on('next_turn', (data) => {
             drawCardButton.disabled = true;
             playCardButton.disabled = true;
         }
-        const playerContainer = document.getElementById('player-container')
-        const playerBodys = Array.from(playerContainer.children);
-
-        playerBodys.forEach(playerBody =>{
-            console.log(playerBody.dataset.id == data.player);
-            if(playerBody.dataset.id == data.player){
-                playerBody.style.backgroundColor = 'green';
-            }
-        });
     }).catch(error => {
         console.error('Error:', error);
     });
-    
 })
+
+// Highlight the seat whose turn it is
+function highlightTurn(playerId) {
+    document.querySelectorAll('#player-container .player-body').forEach(body => {
+        body.classList.toggle('player-turn', body.dataset.id == playerId);
+    });
+}
+
+// Sync turn highlight + play direction (arrows in the middle of the table) from room data
+function applyRoomState(roomData) {
+    if (!roomData || !roomData.game) return;
+    const arrows = document.getElementById('direction-arrows');
+    if (arrows) arrows.classList.toggle('reversed', roomData.game.direction === -1);
+    if (roomData.game_started && roomData.game.round_active) {
+        const current = roomData.players[roomData.game.current_turn];
+        if (current) highlightTurn(current.id);
+    }
+}
 
 async function getPlayerData() {
     try {
@@ -621,93 +638,115 @@ function rotatePlayers(players, clientId) {
 }
 
 
-const offsets = {
-    1: '0.25turn',
-    2: '-0.25turn',
-    3: '-0.085turn',
-    4: '-1.0turn',
+// Seats around the table, depending on how many players there are (me is always bottom-left).
+// Order follows the turn order, so it goes left -> top -> right.
+const SEATS = {
+    1: [],
+    2: ['seat-top'],
+    3: ['seat-left', 'seat-right'],
+    4: ['seat-left', 'seat-top', 'seat-right'],
 };
 
-function createPlayers(players) {
+const MAX_FAN_CARDS = 12;
+
+function buildFan(count) {
+    const fan = document.createElement('div');
+    fan.classList.add('hand-fan');
+    const shown = Math.min(count, MAX_FAN_CARDS);
+    for (let i = 0; i < shown; i++) {
+        const mini = document.createElement('div');
+        mini.classList.add('mini-card');
+        fan.appendChild(mini);
+    }
+    return fan;
+}
+
+async function createPlayers(players) {
     clearPlayers();
-    let rotatedPlayers = players;
-    const total = players.length;
-    const offset = offsets[total] || '0.5turn';
-    (async () => {
-        const playerData = await getPlayerData();
-        if (playerData) {
-            rotatedPlayers = rotatePlayers(players, playerData.id);
+    const playerData = await getPlayerData();
+    if (!playerData) {
+        console.log('Failed to get player data');
+        return;
+    }
 
-            const playerContainer = document.getElementById("player-container");
-            playerContainer.style.setProperty('--total', total);
-            rotatedPlayers.forEach((player, i) => {
-                // Check if player with same id already exists
-                if (playerContainer.querySelector(`.player-body[data-id="${player.id}"]`)) {
-                    return; // Skip creating this player
-                }
-                const playerBody = document.createElement("div");
-                playerBody.dataset.id = player.id;
-                playerBody.style.setProperty('--r-offset', offset);
-                playerBody.classList.add('player-body');
-                playerBody.style.setProperty('--i', i + 1);
-                const playerImage = document.createElement("img");
-                const playerName = document.createElement("span");
-                const playerAvatarContainer = document.createElement("div");
-                const playerAvatarOverlay = document.createElement("div");
-                playerAvatarOverlay.classList.add("avatar-overlay");
-                playerName.classList.add("name-tag");
+    const rotatedPlayers = rotatePlayers(players, playerData.id);
+    const seats = SEATS[players.length] || SEATS[4];
+    const playerContainer = document.getElementById("player-container");
 
-                const playerElement = document.createElement("div");
-                //playerElement.style.transform = `scale(${Math.min(window.innerHeight / 100, 1)}) translate(-50%)`;
-
-                const playerCardAmountImage = document.createElement("img");
-                playerCardAmountImage.src = "https://i.ibb.co/KcvmBbgc/uno-back-face.png";
-                playerCardAmountImage.classList.add("card-amount-image");
-
-                const playerCardAmountImage2 = document.createElement("img");
-                playerCardAmountImage2.src = "https://i.ibb.co/KcvmBbgc/uno-back-face.png";
-                playerCardAmountImage2.classList.add("card-amount-image");
-                playerCardAmountImage2.style.transform = "translate(50%,12%) rotateZ(27deg)";
-                playerCardAmountImage2.style.zIndex = "1";
-
-                const playerCardAmount = document.createElement("span");
-                playerCardAmount.textContent = player.cards_left;
-                playerCardAmount.classList.add("card-amount");
-
-                playerImage.src = player.avatar;
-                playerImage.style.width = '100%';
-                playerImage.style.height = '100%';
-                playerImage.style.borderRadius = '20px';
-                playerAvatarContainer.classList.add("avatar");
-                //playerImage.classList.add("avatar");
-                playerName.textContent = player.username;
-                playerAvatarContainer.appendChild(playerAvatarOverlay);
-                playerAvatarContainer.appendChild(playerImage);
-                playerElement.appendChild(playerCardAmountImage);
-                playerElement.appendChild(playerCardAmountImage2);
-                playerElement.appendChild(playerAvatarContainer);
-                //playerElement.appendChild(playerImage);
-                playerAvatarContainer.appendChild(playerCardAmount);
-                playerElement.appendChild(playerName);
-
-                playerBody.appendChild(playerElement);
-                playerContainer.appendChild(playerBody);
-            });
-        } else {
-            console.log('Failed to get player data');
+    rotatedPlayers.forEach((player, i) => {
+        // Check if player with same id already exists
+        if (playerContainer.querySelector(`.player-body[data-id="${player.id}"]`)) {
+            return; // Skip creating this player
         }
-    })();
+        const isMe = player.id === playerData.id;
+
+        const playerBody = document.createElement("div");
+        playerBody.dataset.id = player.id;
+        playerBody.classList.add('player-body');
+        playerBody.classList.add(isMe ? 'seat-me' : (seats[i - 1] || 'seat-top'));
+
+        // name tag (avatar + name)
+        const head = document.createElement("div");
+        head.classList.add("player-head");
+
+        const nameTag = document.createElement("div");
+        nameTag.classList.add("name-tag");
+        const avatar = document.createElement("img");
+        avatar.classList.add("avatar");
+        avatar.src = player.avatar;
+        avatar.alt = "";
+        const nameText = document.createElement("span");
+        nameText.classList.add("name-text");
+        nameText.textContent = player.username;
+        nameTag.appendChild(avatar);
+        nameTag.appendChild(nameText);
+        head.appendChild(nameTag);
+
+        // turn bar
+        const turnBar = document.createElement("div");
+        turnBar.classList.add("turn-bar");
+        head.appendChild(turnBar);
+
+        // card counter
+        const counter = document.createElement("div");
+        counter.classList.add("card-counter");
+        const backIcon = document.createElement("div");
+        backIcon.classList.add("card-back-icon");
+        const amount = document.createElement("span");
+        amount.classList.add("card-amount");
+        amount.textContent = player.cards_left;
+        counter.appendChild(backIcon);
+        counter.appendChild(amount);
+        head.appendChild(counter);
+
+        playerBody.appendChild(head);
+
+        // opponents show a fanned hand of card backs
+        if (!isMe) {
+            playerBody.appendChild(buildFan(player.cards_left));
+        }
+
+        playerContainer.appendChild(playerBody);
+    });
+
+    // restore turn highlight and play direction
+    const roomData = await getRoomData();
+    if (roomData) applyRoomState(roomData);
 }
 
 function updatePlayerData(playerId, updatedData) {
     const playerBody = document.querySelector(`.player-body[data-id="${playerId}"]`);
     if (playerBody) {
         const playerCardAmount = playerBody.querySelector(".card-amount");
-        const playerName = playerBody.querySelector(".name-tag");
+        const playerName = playerBody.querySelector(".name-text");
         const playerImage = playerBody.querySelector(".avatar");
 
         if (updatedData.cards_left !== undefined) {
             playerCardAmount.textContent = updatedData.cards_left;
+            const oldFan = playerBody.querySelector(".hand-fan");
+            if (oldFan) {
+                oldFan.replaceWith(buildFan(updatedData.cards_left));
+            }
         }
         if (updatedData.username !== undefined) {
             playerName.textContent = updatedData.username;
@@ -900,7 +939,7 @@ socket.on('game_over', (data) => {
     const nextRoundButton = document.getElementById('next-round');
     nextRoundButton.style.display = 'none';
     const gameSettings = document.getElementById('game-settings');
-    gameSettings.style.display = 'block';
+    gameSettings.style.display = 'flex';
 
 });
 
