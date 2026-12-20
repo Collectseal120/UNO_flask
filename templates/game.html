@@ -3,20 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#570001">
     <title>UNO</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/game.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">
 </head>
-<body>
-    <main>
+<body class="game-page">
+    <main id="table">
+
+        <!-- Score sidebar -->
         <div id="sidebar" style="transform: translateX(100%);">
-            <div id="sidebar-content">
-                
-            </div>
-            <div id="sidebar-button" class="sidebar-button">
-                &lt;
-            </div>
+            <div id="sidebar-content"></div>
+            <div id="sidebar-button" class="sidebar-button">&lt;</div>
         </div>
+
+        <!-- Game settings / start dialog -->
         <div id="game-container">
             <div id="game-settings">
                 <div id="game-settings-form">
@@ -26,35 +26,59 @@
                         <option value="standard">Standard</option>
                         <option value="jumbo">Jumbo</option>
                     </select>
-                    <br>
                     <label for="points-to-lose">Points to Lose:</label>
-                    <input style="width: 92%;" type="number" id="points-to-lose" name="points_to_lose" min="1" value="500">
+                    <input type="number" id="points-to-lose" name="points_to_lose" min="1" value="500">
                     <button id="start-game">Start</button>
                 </div>
             </div>
         </div>
-            <button id="next-round" style="display: none; z-index: 100; position: absolute;">Next Round</button>
+
+        <!-- Previous turn cards -->
+        <div id="played-cards-info-container">
+            <div id="played-cards-info-button">i</div>
+            <div id="played-cards-info" style="display: none;"></div>
+        </div>
+
+        <!-- Players sit around the table (me bottom-left, others left / top / right) -->
+        <div id="player-container"></div>
+
+        <!-- Centre of the table: direction arrows + discard pile -->
+        <div id="table-center">
+            <div id="direction-arrows">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+                <defs>
+                    <linearGradient id="arrow-grad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#ffd24a"/>
+                        <stop offset="1" stop-color="#ff7a00"/>
+                    </linearGradient>
+                </defs>
+                <g fill="none" stroke="url(#arrow-grad)" stroke-width="8" stroke-linecap="round">
+                    <path d="M 26.6 80.3 A 76 76 0 0 1 159.9 53.2"/>
+                    <path d="M 173.4 119.7 A 76 76 0 0 1 40.1 146.8"/>
+                </g>
+                <g fill="url(#arrow-grad)" stroke="url(#arrow-grad)" stroke-width="3" stroke-linejoin="round">
+                    <polygon points="172.9,73.3 174.0,46.7 148.6,62.6"/>
+                    <polygon points="27.1,126.7 26.0,153.3 51.4,137.4"/>
+                </g>
+            </svg>
             </div>
-            <div id="player-container"></div>
             <div id="game-info">
-                <p id="top-card"></p>
-                <div id="played-cards-info-container">
-                    <div id="played-cards-info-button">i</div>
-                    <div id="played-cards-info" style="display: none;"></div>
-                </div>
+                <div id="top-card"></div>
             </div>
-            <div id="player-controls">
-                <div id="player-hand">
-                    <div id="hand-cards">
-                        
-                    </div>
-                </div>
-                <div id="action-buttons">
-                    <button id="draw-card-button" class="action-button">Draw Card</button>
-                    <button id="play-card-button" class="action-button">Play Card</button>
-                </div>
+            <button id="next-round" style="display: none;">Next Round</button>
+        </div>
+
+        <!-- My hand -->
+        <div id="player-controls">
+            <div id="player-hand">
+                <div id="hand-cards"></div>
+            </div>
+            <div id="action-buttons">
+                <button id="draw-card-button" class="action-button">Draw Card</button>
+                <button id="play-card-button" class="action-button">Play Card</button>
             </div>
         </div>
+
         <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
         <script src="{{ url_for('static', filename='js/game.js') }}"></script>
     </main>
